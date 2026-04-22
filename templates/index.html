@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgroVision AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --green: #00ff88;
+      --green-dim: #00cc66;
+      --green-faint: rgba(0,255,136,0.08);
+      --red: #ff4466;
+      --yellow: #ffd700;
+      --bg: #060a0d;
+      --bg2: #0c1117;
+      --bg3: #111820;
+      --border: rgba(0,255,136,0.18);
+      --text: #c8e6d0;
+      --text-dim: #6a9070;
+      --mono: 'Share Tech Mono', monospace;
+      --sans: 'Exo 2', sans-serif;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Grid scanlines effect */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,255,136,0.015) 2px,
+        rgba(0,255,136,0.015) 4px
+      );
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background: var(--bg2);
+      position: relative;
+      z-index: 10;
+    }
+    .logo-icon {
+      width: 40px; height: 40px;
+      background: var(--green);
+      clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .logo-text { font-size: 1.4rem; font-weight: 800; color: var(--green); letter-spacing: 2px; }
+    .logo-sub { font-size: 0.7rem; color: var(--text-dim); font-family: var(--mono); letter-spacing: 3px; }
+    .header-right { margin-left: auto; display: flex; gap: 12px; align-items: center; }
+    .status-pill {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 4px 12px;
+      border-radius: 2px;
+      border: 1px solid currentColor;
+      letter-spacing: 1px;
+    }
+    .status-pill.online { color: var(--green); }
+    .status-pill.offline { color: var(--red); }
+    .status-pill.warning { color: var(--yellow); }
+
+    /* Layout */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 420px;
+      grid-template-rows: auto 1fr;
+      gap: 0;
+      height: calc(100vh - 73px);
+      position: relative;
+      z-index: 1;
+    }
+
+    .panel {
+      border: 1px solid var(--border);
+      background: var(--bg2);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .panel-header {
+      padding: 10px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg3);
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--text-dim);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+    .panel-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+      animation: blink 2s infinite;
+    }
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    /* Camera feed */
+    .feed-panel {
+      grid-column: 1;
+      grid-row: 1 / 3;
+    }
+    .feed-container {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+      overflow: hidden;
+      position: relative;
+    }
+    #feed-img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .feed-overlay {
+      position: absolute;
+      top: 12px; left: 12px;
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      color: var(--green);
+      text-shadow: 0 0 8px var(--green);
+      pointer-events: none;
+    }
+    .feed-rec {
+      display: flex; align-items: center; gap: 6px;
+    }
+    .rec-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--red);
+      box-shadow: 0 0 8px var(--red);
+      animation: blink 1s infinite;
+    }
+    .crosshair {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .crosshair::before, .crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(0,255,136,0.3);
+    }
+
+    /* Events panel */
+    .events-panel {
+      grid-column: 2;
+      grid-row: 1;
+      max-height: 280px;
+    }
+    .events-body {
+      flex: 1;
+      overflow-y: auto;
+    }
+    .events-body::-webkit-scrollbar { width: 4px; }
+    .events-body::-webkit-scrollbar-track { background: transparent; }
+    .events-body::-webkit-scrollbar-thumb { background: var(--border); }
+
+    .event-row {
+      display: grid;
+      grid-template-columns: 110px 80px 1fr;
+      gap: 0;
+      border-bottom: 1px solid rgba(0,255,136,0.06);
+      padding: 7px 16px;
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      transition: background 0.15s;
+    }
+    .event-row:hover { background: var(--green-faint); }
+    .event-time { color: var(--text-dim); }
+    .event-label { color: var(--green); font-weight: bold; letter-spacing: 1px; }
+    .event-conf { color: var(--yellow); text-align: right; }
+    .no-events {
+      padding: 20px;
+      text-align: center;
+      color: var(--text-dim);
+      font-family: var(--mono);
+      font-size: 0.75rem;
+    }
+
+    /* Chat panel */
+    .chat-panel {
+      grid-column: 2;
+      grid-row: 2;
+      display: flex;
+      flex-direction: column;
+      border-top: none;
+    }
+    .chat-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .chat-body::-webkit-scrollbar { width: 4px; }
+    .chat-body::-webkit-scrollbar-thumb { background: var(--border); }
+
+    .msg {
+      max-width: 90%;
+      border-radius: 4px;
+      padding: 10px 14px;
+      font-size: 0.82rem;
+      line-height: 1.6;
+    }
+    .msg-user {
+      align-self: flex-end;
+      background: rgba(0,255,136,0.1);
+      border: 1px solid rgba(0,255,136,0.25);
+      color: var(--text);
+    }
+    .msg-agent {
+      align-self: flex-start;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      white-space: pre-wrap;
+    }
+    .msg-agent .agent-tag {
+      font-size: 0.62rem;
+      color: var(--green);
+      letter-spacing: 2px;
+      display: block;
+      margin-bottom: 6px;
+    }
+    .msg-thinking {
+      align-self: flex-start;
+      color: var(--text-dim);
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+    .dots span {
+      animation: bounce 1.2s infinite;
+      display: inline-block;
+    }
+    .dots span:nth-child(2) { animation-delay: 0.2s; }
+    .dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce {
+      0%, 80%, 100% { transform: translateY(0); }
+      40% { transform: translateY(-4px); }
+    }
+
+    .chat-footer {
+      padding: 12px;
+      border-top: 1px solid var(--border);
+      background: var(--bg3);
+      flex-shrink: 0;
+    }
+    .quick-prompts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .quick-btn {
+      font-family: var(--mono);
+      font-size: 0.6rem;
+      padding: 4px 8px;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      cursor: pointer;
+      border-radius: 2px;
+      transition: all 0.15s;
+      letter-spacing: 1px;
+    }
+    .quick-btn:hover {
+      border-color: var(--green);
+      color: var(--green);
+      background: var(--green-faint);
+    }
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+    #chat-input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      padding: 9px 12px;
+      border-radius: 2px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    #chat-input:focus { border-color: var(--green); }
+    #chat-input::placeholder { color: var(--text-dim); }
+    #send-btn {
+      background: var(--green);
+      color: #000;
+      border: none;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      font-weight: bold;
+      padding: 9px 16px;
+      cursor: pointer;
+      border-radius: 2px;
+      letter-spacing: 1px;
+      transition: opacity 0.2s;
+    }
+    #send-btn:hover { opacity: 0.85; }
+    #send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+        grid-template-rows: 300px auto auto;
+        height: auto;
+      }
+      .feed-panel { grid-column: 1; grid-row: 1; }
+      .events-panel { grid-column: 1; grid-row: 2; max-height: 200px; }
+      .chat-panel { grid-column: 1; grid-row: 3; min-height: 400px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo-icon"></div>
+  <div>
+    <div class="logo-text">AGROVISION</div>
+    <div class="logo-sub">SISTEMA DE MONITORAMENTO IA</div>
+  </div>
+  <div class="header-right">
+    <span class="status-pill online" id="cam-status-pill">CAM ●</span>
+    <span class="status-pill warning" id="ollama-status-pill">OLLAMA ◌</span>
+    <span class="status-pill online" id="time-pill" style="color:var(--text-dim)"></span>
+  </div>
+</header>
+
+<div class="main-grid">
+
+  <!-- Camera feed -->
+  <div class="panel feed-panel">
+    <div class="panel-header">
+      <span class="panel-dot"></span>
+      FEED AO VIVO — YOLO v8
+    </div>
+    <div class="feed-container">
+      <img id="feed-img" src="/frame" alt="feed da câmera">
+      <div class="feed-overlay">
+        <div class="feed-rec"><span class="rec-dot"></span> REC</div>
+        <div id="frame-ts" style="margin-top:4px; font-size:0.6rem; opacity:0.7;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Events -->
+  <div class="panel events-panel">
+    <div class="panel-header">
+      <span class="panel-dot" style="background:var(--yellow); box-shadow:0 0 6px var(--yellow);"></span>
+      EVENTOS DETECTADOS
+      <span id="event-count" style="margin-left:auto; color:var(--green);"></span>
+    </div>
+    <div class="events-body" id="events-body">
+      {% if events %}
+        {% for e in events %}
+        <div class="event-row">
+          <span class="event-time">{{ e["event_time"][11:19] }}</span>
+          <span class="event-label">{{ e["label"].upper() }}</span>
+          <span class="event-conf">{{ (e["confidence"] * 100) | int }}%</span>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="no-events">AGUARDANDO DETECÇÕES...</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Chat -->
+  <div class="panel chat-panel">
+    <div class="panel-header">
+      <span class="panel-dot" style="background:#7c4fff; box-shadow:0 0 6px #7c4fff;"></span>
+      AGENTE AGROVISION — ANÁLISE OPERACIONAL
+    </div>
+
+    <div class="chat-body" id="chat-body">
+      <div class="msg msg-agent">
+        <span class="agent-tag">▸ AGENTE AGROVISION</span>Sistema iniciado. Monitoramento ativo.
+Faça uma pergunta sobre os eventos detectados ou solicite uma análise operacional.</div>
+    </div>
+
+    <div class="chat-footer">
+      <div class="quick-prompts">
+        <button class="quick-btn" onclick="sendQuick('Leia os eventos recentes e avalie o risco.')">AVALIAR RISCO</button>
+        <button class="quick-btn" onclick="sendQuick('Qual deve ser a próxima ação?')">PRÓXIMA AÇÃO</button>
+        <button class="quick-btn" onclick="sendQuick('Resuma a situação em 3 pontos.')">RESUMO</button>
+        <button class="quick-btn" onclick="sendQuick('Isso parece normal ou exige atenção?')">TRIAGEM</button>
+      </div>
+      <div class="input-row">
+        <input type="text" id="chat-input" placeholder="Pergunte ao agente..." autocomplete="off">
+        <button id="send-btn" onclick="sendMessage()">ENVIAR</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ─── State ────────────────────────────────────────────────────────────────
+  let history = [];
+  let isStreaming = false;
+
+  // ─── Clock ────────────────────────────────────────────────────────────────
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('time-pill').textContent = now.toLocaleTimeString('pt-BR');
+    document.getElementById('frame-ts').textContent = now.toLocaleString('pt-BR');
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // ─── Camera feed refresh ──────────────────────────────────────────────────
+  function refreshFrame() {
+    const img = document.getElementById('feed-img');
+    img.src = '/frame?t=' + Date.now();
+  }
+  setInterval(refreshFrame, 400);
+
+  // ─── Events refresh ───────────────────────────────────────────────────────
+  async function refreshEvents() {
+    try {
+      const res = await fetch('/events');
+      const events = await res.json();
+      const body = document.getElementById('events-body');
+      const countEl = document.getElementById('event-count');
+      countEl.textContent = events.length ? `[${events.length}]` : '';
+
+      if (!events.length) {
+        body.innerHTML = '<div class="no-events">AGUARDANDO DETECÇÕES...</div>';
+        return;
+      }
+      body.innerHTML = events.map(e => `
+        <div class="event-row">
+          <span class="event-time">${e.event_time ? e.event_time.substring(11,19) : '--'}</span>
+          <span class="event-label">${e.label.toUpperCase()}</span>
+          <span class="event-conf">${Math.round(e.confidence * 100)}%</span>
+        </div>
+      `).join('');
+    } catch {}
+  }
+  setInterval(refreshEvents, 5000);
+
+  // ─── Status checks ────────────────────────────────────────────────────────
+  async function checkStatuses() {
+    try {
+      const cam = await fetch('/camera/status').then(r => r.json());
+      const pill = document.getElementById('cam-status-pill');
+      pill.textContent = cam.online ? 'CAM ●' : 'CAM ○';
+      pill.className = 'status-pill ' + (cam.online ? 'online' : 'offline');
+    } catch {}
+
+    try {
+      const ol = await fetch('/ollama/status').then(r => r.json());
+      const pill = document.getElementById('ollama-status-pill');
+      pill.textContent = ol.online ? 'OLLAMA ●' : 'OLLAMA ○';
+      pill.className = 'status-pill ' + (ol.online ? 'online' : 'offline');
+    } catch {}
+  }
+  setInterval(checkStatuses, 8000);
+  checkStatuses();
+
+  // ─── Chat ─────────────────────────────────────────────────────────────────
+  function appendMsg(role, text) {
+    const body = document.getElementById('chat-body');
+    const div = document.createElement('div');
+    div.className = role === 'user' ? 'msg msg-user' : 'msg msg-agent';
+    if (role === 'agent') {
+      div.innerHTML = '<span class="agent-tag">▸ AGENTE AGROVISION</span>' + escapeHtml(text);
+    } else {
+      div.textContent = text;
+    }
+    body.appendChild(div);
+    body.scrollTop = body.scrollHeight;
+    return div;
+  }
+
+  function appendThinking() {
+    const body = document.getElementById('chat-body');
+    const div = document.createElement('div');
+    div.className = 'msg-thinking';
+    div.id = 'thinking';
+    div.innerHTML = 'Agente processando <span class="dots"><span>.</span><span>.</span><span>.</span></span>';
+    body.appendChild(div);
+    body.scrollTop = body.scrollHeight;
+  }
+
+  function removeThinking() {
+    const t = document.getElementById('thinking');
+    if (t) t.remove();
+  }
+
+  function escapeHtml(text) {
+    return text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  async function sendMessage() {
+    if (isStreaming) return;
+    const input = document.getElementById('chat-input');
+    const question = input.value.trim();
+    if (!question) return;
+
+    input.value = '';
+    isStreaming = true;
+    document.getElementById('send-btn').disabled = true;
+
+    appendMsg('user', question);
+    appendThinking();
+
+    try {
+      const res = await fetch('/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question, history })
+      });
+
+      removeThinking();
+
+      if (!res.ok) {
+        appendMsg('agent', '[Erro: ' + res.status + ']');
+        return;
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let fullText = '';
+
+      // Create agent message div for streaming
+      const body = document.getElementById('chat-body');
+      const div = document.createElement('div');
+      div.className = 'msg msg-agent';
+      div.innerHTML = '<span class="agent-tag">▸ AGENTE AGROVISION</span><span class="agent-content"></span>';
+      body.appendChild(div);
+      const contentSpan = div.querySelector('.agent-content');
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = decoder.decode(value, { stream: true });
+        fullText += chunk;
+        contentSpan.textContent = fullText;
+        body.scrollTop = body.scrollHeight;
+      }
+
+      history.push({ role: 'user', content: question });
+      history.push({ role: 'assistant', content: fullText });
+      if (history.length > 16) history = history.slice(-16);
+
+    } catch (e) {
+      removeThinking();
+      appendMsg('agent', '[Erro de conexão: ' + e.message + ']');
+    } finally {
+      isStreaming = false;
+      document.getElementById('send-btn').disabled = false;
+    }
+  }
+
+  function sendQuick(text) {
+    document.getElementById('chat-input').value = text;
+    sendMessage();
+  }
+
+  document.getElementById('chat-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+</script>
+</body>
+</html>

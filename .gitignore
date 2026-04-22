@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.env
+detections.db
+static/captures/*.jpg
+static/captures/*.png
+runs/
+models/*.pt
+*.mp4
+yolov8n.pt
